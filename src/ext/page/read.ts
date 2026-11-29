@@ -3,7 +3,7 @@ import { collapse, diffLines, paginate } from '../compact';
 import { byRef, refOf, remember } from './refs';
 import { session } from './session';
 
-type Entry = { depth: number; line: string; hay: string; ref?: string; text?: boolean };
+type Entry = { depth: number; line: string; hay: string; ref?: string; text?: boolean; top?: number; bottom?: number };
 
 const SKIP = new Set(['script', 'style', 'noscript', 'template', 'head', 'meta', 'link', 'aeye-glow', 'br', 'wbr']);
 const NO_DESCEND = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'img', 'svg', 'video', 'audio', 'canvas', 'option']);
@@ -28,13 +28,20 @@ export function read(o: { mode?: string; q?: string; ref?: string; max?: number;
     out = textOf(root).replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*/g, '\n\n').trim();
   } else if (o.mode === 'find') {
     return paginate(find(String(o.q ?? '')), off, max);
-  } else if (!o.ref && off > 0 && session(o.sid).page?.key === `${o.mode}|${location.href}`) {
+  } else if (!o.ref && off > 0 && session(o.sid).page?.key === `${o.mode}|${o.max ?? ''}|${location.href}`) {
     // Later pages come from the first page's output: no DOM re-walk, and offsets stay consistent.
     out = session(o.sid).page!.out;
   } else {
     const ents = collect(o.ref ? byRef(o.ref) : document.body, o.mode === 'all');
-    const lines = ents.map((e) => '  '.repeat(e.depth) + e.line);
+    let lines = ents.map((e) => '  '.repeat(e.depth) + e.line);
     out = lines.join('\n');
+    let view = false;
+    if (!o.ref && o.mode !== 'all' && off === 0 && !o.max && out.length > max) {
+      const v = viewOf(ents);
+      lines = v.lines;
+      out = v.out;
+      view = true;
+    }
     if (!o.ref && o.mode !== 'all' && off === 0) {
       const s = session(o.sid);
       // A diff only makes sense on the page it was taken from, never across a navigation.
@@ -47,12 +54,12 @@ export function read(o: { mode?: string; q?: string; ref?: string; max?: number;
         if (d.length < Math.min(out.length, max)) return head() + d;
       }
     }
-    if (out.length > max && !o.max) {
+    if (!view && out.length > max && !o.max) {
       const c = collapse(lines, ents.map(sigOf), (i) => '  '.repeat(ents[i].depth));
-      if (c.hidden) out = c.lines.join('\n') + '\n(similar rows hidden: find q=words, or pass max to see all)';
+      if (c.hidden) out = c.lines.join('\n') + '\n(similar rows hidden: find q=words, or max=N for all)';
     }
   }
-  if (!o.ref && o.mode !== 'text' && off === 0) session(o.sid).page = { key: `${o.mode}|${location.href}`, out };
+  if (!o.ref && o.mode !== 'text' && off === 0) session(o.sid).page = { key: `${o.mode}|${o.max ?? ''}|${location.href}`, out };
   const page = paginate(out, off, max);
   return off === 0 ? head() + page : page;
 }
@@ -75,16 +82,63 @@ function labelOf(el: HTMLInputElement) {
 
 function changes(prev: string[], next: string[]) {
   const { added, removed } = diffLines(prev.map((l) => l.trim()), next.map((l) => l.trim()));
-  if (!added.length && !removed.length) return 'no changes since last read (fresh=true for the full page)';
-  const out = [`changes since last read: +${added.length} -${removed.length}`];
+  if (!added.length && !removed.length) return 'no changes (fresh=true for all)';
+  const out = [`changes: +${added.length} -${removed.length}`];
   for (const l of removed) out.push('- ' + l);
   for (const l of added) out.push('+ ' + l);
   return out.join('\n');
 }
 
+function inView(e: Entry) {
+  return e.top != null && e.bottom! > e.top && e.bottom! > 0 && e.top < innerHeight;
+}
+
+function viewOf(ents: Entry[]) {
+  let lines: string[] = [];
+  const vis: Entry[] = [];
+  const above: string[] = [];
+  const below: string[] = [];
+  let sec = { h: '(top)', ref: '', n: 0, up: false };
+  const flush = () => {
+    if (sec.n) (sec.up ? above : below).push(`${sec.h} ${sec.ref} +${sec.n}`);
+    sec = { ...sec, ref: '', n: 0 };
+  };
+  for (const e of ents) {
+    const v = inView(e);
+    if (v) {
+      lines.push('  '.repeat(e.depth) + e.line);
+      vis.push(e);
+    }
+    if (e.text && /^#+ /.test(e.line)) {
+      flush();
+      sec = { h: clip(e.line, 50), ref: '', n: 0, up: false };
+    } else if (e.ref && !v) {
+      const up = e.bottom != null && e.bottom <= 0;
+      if (sec.n && sec.up !== up) flush();
+      if (!sec.n) {
+        sec.ref = e.ref;
+        sec.up = up;
+      }
+      sec.n++;
+    }
+  }
+  flush();
+  if (lines.join('\n').length > 1500) lines = collapse(lines, vis.map(sigOf), (i) => '  '.repeat(vis[i].depth)).lines;
+  const list = (label: string, xs: string[]) => {
+    let s = '';
+    let i = 0;
+    for (; i < xs.length && s.length < 700; i++) s += (s ? ' | ' : '') + xs[i];
+    return xs.length ? `${label}: ${s}${i < xs.length ? ` | … +${xs.length - i} sections` : ''}` : '';
+  };
+  const out = [list('above', above), ...lines, list('below', below), '(viewport; scroll ref=eN, or max=4000 for all)']
+    .filter(Boolean)
+    .join('\n');
+  return { lines, out };
+}
+
 function sigOf(e: Entry) {
   const w = e.line.split(' ');
-  const kind = e.ref ? w[1] : /^#+$/.test(w[0]) ? w[0] : e.text ? 'text' : w[0];
+  const kind = e.ref ? (w[1]?.startsWith('"') ? 'link' : w[1]) : /^#+$/.test(w[0]) ? w[0] : e.text ? 'text' : w[0];
   return e.depth + ' ' + kind;
 }
 
@@ -132,9 +186,12 @@ function describe(el: Element, tag: string, all: boolean, newPointer: boolean, i
       target = label;
     }
     const name = nameOf(el, tag) || (target !== el ? clip((target as HTMLElement).innerText, 80) : '');
+    const tr = target === el ? r : target.getBoundingClientRect();
     return {
       depth,
-      line: remember(refOf(target), `${refOf(target)} ${role}${name ? ` "${q(name)}"` : ''}${extras(el, tag, role, all || !name)}`),
+      top: tr.top,
+      bottom: tr.bottom,
+      line: remember(refOf(target), label(refOf(target), role, name) + extras(el, tag, role, all || !name)),
       hay: `${role} ${name} ${el.getAttribute('placeholder') ?? ''}`.toLowerCase(),
       ref: refOf(target),
     };
@@ -143,7 +200,8 @@ function describe(el: Element, tag: string, all: boolean, newPointer: boolean, i
     const lv = Number(tag[1]);
     if (!all && lv > 3) return null;
     const t = clip((el as HTMLElement).innerText, 100);
-    return t ? { depth, line: `${'#'.repeat(lv)} ${t}`, hay: t.toLowerCase(), text: true } : null;
+    const hr = el.getBoundingClientRect();
+    return t ? { depth, line: `${'#'.repeat(lv)} ${t}`, hay: t.toLowerCase(), text: true, top: hr.top, bottom: hr.bottom } : null;
   }
   if (role === 'dialog' || role === 'alertdialog' || (tag === 'dialog' && (el as HTMLDialogElement).open)) {
     const n = nameOf(el, tag, false);
@@ -170,6 +228,8 @@ function describe(el: Element, tag: string, all: boolean, newPointer: boolean, i
 }
 
 export const q = (s: string) => s.replace(/"/g, "'");
+
+const label = (ref: string, role: string, name: string) => `${ref}${role === 'link' && name ? '' : ' ' + role}${name ? ` "${q(name)}"` : ''}`;
 
 function hasOwnText(el: Element) {
   for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent!.trim()) return true;
@@ -314,6 +374,20 @@ function shortHref(h: string | null) {
   }
 }
 
+function fold(acc: Entry[][], e: Entry) {
+  const body = e.ref ? e.line.slice(e.ref.length) : '';
+  const g = body && acc.find((x) => x[0].ref && x[0].line.slice(x[0].ref.length) === body);
+  if (g) g.push(e);
+  else acc.push([e]);
+  return acc;
+}
+
+function foldLine(g: Entry[]) {
+  if (g.length === 1) return g[0].line;
+  const refs = g.slice(0, 4).map((e) => e.ref).join(',');
+  return refs + (g.length > 4 ? `(+${g.length - 4})` : '') + g[0].line.slice(g[0].ref!.length);
+}
+
 function find(query: string) {
   if (!query) throw new Error('find needs q');
   if (query.startsWith('css:')) {
@@ -324,7 +398,7 @@ function find(query: string) {
           const tag = el.localName;
           const role = roleOf(el, tag);
           const n = nameOf(el, tag);
-          return remember(refOf(el), `${refOf(el)} ${role}${n ? ` "${q(n)}"` : ''}${extras(el, tag, role)}`);
+          return remember(refOf(el), label(refOf(el), role, n) + extras(el, tag, role));
         })
         .join('\n') || 'no match'
     );
@@ -335,8 +409,10 @@ function find(query: string) {
       .map((e) => ({ e, s: words.filter((w) => e.hay.includes(w)).length / words.length + (e.ref ? 0.01 : 0) }))
       .filter((x) => x.s >= 0.5)
       .sort((a, b) => b.s - a.s)
+      .map((x) => x.e)
+      .reduce(fold, [] as Entry[][])
       .slice(0, 20)
-      .map((x) => x.e.line)
+      .map(foldLine)
       .join('\n') || `no match for "${query}"`
   );
 }

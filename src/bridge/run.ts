@@ -23,7 +23,7 @@ export async function runScript(client: AgentClient, code: string): Promise<stri
   const print = (...a: unknown[]) => out.push(a.map((v) => (typeof v === 'string' ? v : inspect(v, { depth: 4 }))).join(' '));
 
   const helpers: Record<string, (a?: unknown, b?: Args) => Promise<string>> = {};
-  for (const { name } of TOOLS) {
+  for (const name of [...TOOLS.map((t) => t.name), 'logs']) {
     helpers[name] = async (a?: unknown, b: Args = {}) => {
       const args: Args = typeof a === 'string' ? { [MAIN[name] ?? 'a']: a, ...b } : { ...(a as Args), ...b };
       return resultText(await client.call(name, args));

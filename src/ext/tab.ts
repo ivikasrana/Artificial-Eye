@@ -54,7 +54,7 @@ export const others = (sid: string) => [...owner.values()].some((o) => o !== sid
 export function check(tabId: number, sid: string, force?: boolean) {
   const o = owner.get(tabId);
   if (o != null && o !== sid && !force)
-    throw new Error(`Tab ${tabId} belongs to agent group "${o}". Use your own tabs, or tabs a=select tab=${tabId} force=true to take it.`);
+    throw new Error(`Tab ${tabId} is group "${o}"'s; force=true takes it.`);
 }
 
 export function forgetTab(tabId: number) {
@@ -147,7 +147,7 @@ export async function cs<T = any>(tabId: number, msg: Args): Promise<T> {
     if (!/Receiving end|Could not establish/i.test(String(e))) throw e;
     await api.scripting.executeScript({ target: { tabId }, files: ['content.js'] }).catch((err) => {
       if (!/showing error page/i.test(String(err))) throw err;
-      throw new Error('Tab shows a browser error page (site unreachable); navigate to a working URL first.');
+      throw new Error('Tab shows a browser error page (site unreachable).');
     });
     await api.scripting.executeScript({ target: { tabId }, files: ['hook.js'], world: 'MAIN' } as any).catch(() => {});
     r = await api.tabs.sendMessage(tabId, msg, { frameId: 0 });

@@ -20,7 +20,7 @@ agent ──MCP stdio / CLI──► bridge (Node) ◄──native messaging or 
 
 ## Built to save context
 
-- **7 tools** with terse schemas, under 800 tokens in total. Set `AEYE_TOOLS=nav,read,act` to expose fewer; `gif` is
+- **6 tools** with terse schemas, about 700 tokens in total. Set `AEYE_TOOLS=nav,read,act` to expose fewer; `gif` is
   off unless `AEYE_GIF=1` or listed in `AEYE_TOOLS`.
 - **`read` returns a compact element list** instead of HTML or screenshots. It has one line per
   interactive element, each with a ref:
@@ -32,17 +32,20 @@ agent ──MCP stdio / CLI──► bridge (Node) ◄──native messaging or 
   e7 checkbox "I agree"
   e9 button "Place order"
   ```
-  Output is capped at 4000 chars per page, with `offset=` for more. `mode=find q=...` returns just the matches.
+  Links show as `e5 "name"`, without a role word. A page longer than 4000 chars returns the viewport plus a
+  list of off-screen sections (`## History e100 +65`); `max=4000` returns the whole page, with `offset=` for more.
+  `mode=find q=...` returns just the matches.
   Reading the same page again returns only what changed; `fresh=true` returns it all. Link URLs are shown only for
   unnamed links; `mode=all` and `find` show them all.
 - **Actions return `ok`** plus the new URL if the page navigated. Pass `read=true` to get the updated list in
   the same call, which saves a round trip.
-- **Screenshots are JPEG**, 768px wide by default (`w` up to 2000) and about 1.6 MP. Pass `save=path` to keep the image out of
+- **Screenshots are JPEG**, 512px wide by default, 768px for zooms and full pages (`w` up to 2000) and about 1.6 MP. Pass `save=path` to keep the image out of
   the context entirely. GIFs and uploads go through files on disk, never through the context.
-- **Logs are filtered**: repeated lines are de-duplicated and static assets hidden. `kind=errors` merges JS
-  errors with failed requests.
+- **Logs are filtered** (`js kind=console|errors|network`): repeated lines are de-duplicated and static assets
+  hidden. `kind=errors` merges JS errors with failed requests.
+- **`find` folds repeats**: the same link found five times is one line, `e56,e63,e128 "Firefox"`.
 - **`aeye run` batches a whole task into one call.** The agent writes a short JS script with `nav`, `read`,
-  `act`, ... helpers, loops and conditions, and only what it prints comes back. MCP users can expose it with `AEYE_RUN=1`.
+  `act`, ... helpers, loops and conditions, and only what it prints comes back. MCP users can expose it with `AEYE_RUN=1`; it runs the script in Node with full access to the machine.
 - **The CLI mode costs nothing until it is used.** A harness without MCP only needs the short `dist/SKILL.md`.
 
 ## Setup
@@ -113,13 +116,12 @@ Environment variables:
 
 | Tool | Purpose |
 |---|---|
-| `tabs` | list / new / select / close / resize. New tabs join an orange "Agent" tab group (Chromium). |
+| `tabs` | list / new / select / close / resize / group. Other tools work on the selected tab. |
 | `nav` | URL, `back`, `forward`, `reload`. Waits for load. |
 | `read` | `tree` (default), `all` (adds text and landmarks), `text`, `find` (words or `css:` selector). Covers shadow DOM and same-origin iframes. |
 | `act` | `click dblclick rclick hover type key fill scroll drag upload wait`, by ref or by screenshot x,y |
 | `shot` | viewport, element (`ref`), zoom (`region`), or full page (`full`); `save=path` |
-| `js` | Evaluates code in the page. Top-level `await` works. |
-| `logs` | `console`, `errors` (JS errors and failed requests), `network` |
+| `js` | Evaluates code in the page (top-level `await` works), or `kind=console\|errors\|network` for logs |
 | `gif` | `start`, `stop`, `save path=...`. Records a frame per action, with click markers. |
 
 ## How it connects

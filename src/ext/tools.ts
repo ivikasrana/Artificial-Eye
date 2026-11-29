@@ -208,7 +208,7 @@ async function actTool(a: Args, sid: string): Promise<ToolResult> {
   await frame(tab, mark);
   const t = await api.tabs.get(id);
   let text = 'ok' + note.trimEnd();
-  for (const n of await opened()) text += `\nopened tab ${n} (select it with tabs a=select tab=${n.split(' ')[0]})`;
+  for (const n of await opened()) text += `\nopened tab ${n}`;
   if (t.url !== tab.url) text += `\n→ ${t.title} | ${t.url}`;
   const acc = access(t.url);
   if (!acc.ok && a.read) throw new Error(acc.error);
@@ -278,7 +278,7 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
   let bmp: ImageBitmap;
   // Origin of the bitmap in document CSS px, and its width in CSS px.
   let base: { x: number; y: number; w: number };
-  const maxW = Math.min(Number(a.w) || 768, 2000);
+  const maxW = Math.min(Number(a.w) || (a.full || a.ref || a.region ? 768 : 512), 2000);
   const MAX_PX = 1.6e6;
   let tile = '';
   if (a.full) {
@@ -304,7 +304,12 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
     bmp = await bitmapOf(url);
     base = { x: 0, y: y0, w: W };
   } else {
-    bmp = await bitmapOf(await captureVisible(tab.windowId));
+    const url = await captureVisible(tab.windowId).catch(async (e) => {
+      if (isFirefox || !cdpEnabled()) throw e;
+      const r = await cdp<{ data: string }>(id, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+      return 'data:image/jpeg;base64,' + r.data;
+    });
+    bmp = await bitmapOf(url);
     base = { x: vp.sx, y: vp.sy, w: vp.w };
   }
   await cs(id, { op: 'glow' }).catch(() => {});
@@ -342,9 +347,10 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
 }
 
 async function jsTool(a: Args, sid: string): Promise<ToolResult> {
+  if (a.kind && !a.code) return logsTool(a, sid);
   const tab = await target(a, sid);
   const code = String(a.code ?? '');
-  if (!code) throw new Error('js needs code');
+  if (!code) throw new Error('js needs code or kind');
   const fmt = (v: unknown) => {
     const s = typeof v === 'string' ? v : v === undefined ? 'undefined' : JSON.stringify(v) ?? String(v);
     return s.length > 2000 ? s.slice(0, 2000) + `…(${s.length} chars)` : s;

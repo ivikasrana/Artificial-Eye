@@ -14,7 +14,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'tabs',
     description:
-      "List tabs (>selected *active @g other group's) or a=new|select|close|resize|group (name: get/set your group). Tools use the selected tab.",
+      "List tabs (>selected *active @g other group's) or a=new|select|close|resize|group (name: get/set your group). Other tools use the selected tab.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -32,12 +32,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'nav',
     description: 'Go to url, or back|forward|reload. Waits for load.',
-    inputSchema: { type: 'object', properties: { url: { type: 'string' }, read, tab }, required: ['url'] },
+    inputSchema: { type: 'object', properties: { url: { type: 'string' }, read }, required: ['url'] },
   },
   {
     name: 'read',
     description:
-      'Elements with refs (e5) + headings. all: adds text, link urls; text: plain; find: q = words or css:sel. Repeat reads return changes.',
+      'Elements with refs + headings (e5 "x" = link); long pages: viewport + off-screen sections. all: adds text, link urls; text: plain; find: q = words or css:sel. Repeat reads return changes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -47,7 +47,6 @@ export const TOOLS: ToolDef[] = [
         max: { type: 'number', description: 'max chars (4000)' },
         offset: { type: 'number' },
         fresh: { type: 'boolean', description: 'no diff' },
-        tab,
       },
     },
   },
@@ -71,7 +70,6 @@ export const TOOLS: ToolDef[] = [
         ms: { type: 'number' },
         steps: { type: 'array', items: { type: 'object' } },
         read,
-        tab,
       },
     },
   },
@@ -86,29 +84,23 @@ export const TOOLS: ToolDef[] = [
         region: { type: 'array', items: { type: 'number' } },
         full: { type: 'boolean' },
         offset: { type: 'number', description: 'full: page y' },
-        w: { type: 'number', description: 'px (768)' },
+        w: { type: 'number', description: 'px (512, zoom/full 768)' },
         save: { type: 'string' },
-        tab,
       },
     },
   },
   {
     name: 'js',
-    description: 'Eval in page, returns last expression; await ok.',
-    inputSchema: { type: 'object', properties: { code: { type: 'string' }, tab }, required: ['code'] },
-  },
-  {
-    name: 'logs',
-    description: 'console, errors (JS + failed requests) or network since load.',
+    description: 'Eval code in page (last expression; await ok), or kind = logs since load: console, errors (JS + failed requests), network.',
     inputSchema: {
       type: 'object',
       properties: {
+        code: { type: 'string' },
         kind: { type: 'string', enum: ['console', 'errors', 'network'] },
         q: { type: 'string', description: 'filter' },
         n: { type: 'number', description: 'max lines (30)' },
         all: { type: 'boolean', description: 'incl. static assets' },
         clear: { type: 'boolean' },
-        tab,
       },
     },
   },
@@ -117,7 +109,7 @@ export const TOOLS: ToolDef[] = [
     description: 'Record actions as GIF: start, stop, save path.',
     inputSchema: {
       type: 'object',
-      properties: { a: { type: 'string', enum: ['start', 'stop', 'save'] }, path: { type: 'string' }, tab },
+      properties: { a: { type: 'string', enum: ['start', 'stop', 'save'] }, path: { type: 'string' } },
       required: ['a'],
     },
   },

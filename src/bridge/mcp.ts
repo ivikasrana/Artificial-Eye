@@ -12,7 +12,7 @@ const INSTRUCTIONS =
 const RUN = {
   name: 'run',
   description:
-    'Run an async JS script. Helpers: nav read act shot js logs tabs gif (take the tool args as an object; nav/js also take a string), sleep(ms). Returns console.log output. Batch steps, loops and checks here.',
+    'Do several browser steps in one call: async JS with helpers nav read act shot js logs tabs gif (tool args object; nav/js take a string), sleep(ms). Only console.log output returns, so print just what you need. Prefer this for 3+ steps.',
   inputSchema: { type: 'object' as const, properties: { code: { type: 'string' } }, required: ['code'] },
 };
 
