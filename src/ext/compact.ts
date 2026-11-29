@@ -1,9 +1,11 @@
 export function paginate(s: string, off: number, max: number) {
+  off = Math.max(0, off);
   let chunk = s.slice(off, off + max);
   if (off + max < s.length) {
     const nl = chunk.lastIndexOf('\n');
-    if (nl > max * 0.5) chunk = chunk.slice(0, nl);
-    const next = off + chunk.length;
+    const cut = nl > max * 0.5;
+    if (cut) chunk = chunk.slice(0, nl);
+    const next = off + chunk.length + (cut ? 1 : 0);
     return `${chunk}\n…${s.length - next} more chars (offset=${next})`;
   }
   return chunk || '(empty)';

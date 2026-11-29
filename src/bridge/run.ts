@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,9 +23,11 @@ export async function runScript(client: AgentClient, code: string): Promise<stri
   const out: string[] = [];
   const print = (...a: unknown[]) => out.push(a.map((v) => (typeof v === 'string' ? v : inspect(v, { depth: 4 }))).join(' '));
 
+  let done = false;
   const helpers: Record<string, (a?: unknown, b?: Args) => Promise<string>> = {};
   for (const name of [...TOOLS.map((t) => t.name), 'logs']) {
     helpers[name] = async (a?: unknown, b: Args = {}) => {
+      if (done) throw new Error('script timed out');
       const args: Args = typeof a === 'string' ? { [MAIN[name] ?? 'a']: a, ...b } : { ...(a as Args), ...b };
       return resultText(await client.call(name, args));
     };
@@ -43,6 +46,7 @@ export async function runScript(client: AgentClient, code: string): Promise<stri
     throw Object.assign(new Error(out.join('\n')), { partial: true });
   } finally {
     clearTimeout(timer!);
+    done = true;
   }
   return out.join('\n') || 'ok';
 }
@@ -50,7 +54,7 @@ export async function runScript(client: AgentClient, code: string): Promise<stri
 /** Text for a result; images go to a temp file so they never enter the model context. */
 export function resultText(r: ToolResult): string {
   if (!r.image) return r.text ?? 'ok';
-  const p = join(tmpdir(), `aeye-shot-${Date.now()}.jpg`);
+  const p = join(tmpdir(), `aeye-shot-${Date.now()}-${randomBytes(3).toString('hex')}.jpg`);
   writeFileSync(p, Buffer.from(r.image.data, 'base64'));
   return `image ${p}${r.text ? ' ' + r.text : ''}`;
 }

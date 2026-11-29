@@ -32,7 +32,7 @@ function init() {
         last.n++;
         last.seq = logSeq;
       } else {
-        logs.push({ ...d, n: 1, seq: logSeq, first: logSeq });
+        logs.push({ kind: String(d.kind), level: String(d.level), text: String(d.text).slice(0, 500), n: 1, seq: logSeq, first: logSeq });
         if (logs.length > 500) logs.shift();
       }
     } catch {

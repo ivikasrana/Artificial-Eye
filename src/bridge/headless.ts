@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { connectAgent } from './client';
@@ -50,6 +50,7 @@ export async function getChromium() {
   writeFileSync(zip, Buffer.from(await (await get(url)).arrayBuffer()));
   if (WIN) execFileSync(join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', cftDir]);
   else execFileSync('unzip', ['-oq', zip, '-d', cftDir]);
+  rmSync(zip, { force: true });
   console.log('Installed to ' + cftDir);
 }
 

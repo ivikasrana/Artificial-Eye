@@ -16,6 +16,7 @@ export function cdpAttach(tabId: number): Promise<void> {
   let p = attached.get(tabId);
   if (!p) {
     const mine: Promise<void> = chrome.debugger.attach({ tabId }, '1.3').catch((e) => {
+      if (/already attached/i.test(String(e))) return;
       if (attached.get(tabId) === mine) attached.delete(tabId);
       throw e;
     });

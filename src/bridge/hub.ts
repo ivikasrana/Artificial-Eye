@@ -13,7 +13,7 @@ export const RELEASE_AFTER = 5 * 60_000;
 export class Hub {
   private browsers = new Map<string, Peer>();
   private agents = new Map<string, Peer>();
-  private pending = new Map<number, { agent: Peer; id: number; browser: string }>();
+  private pending = new Map<number, { agent: Peer; id: number; browser: string; at: number }>();
   private bound = new Map<string, string>();
   private groupOf = new Map<string, string>();
   private releases = new Map<string, ReturnType<typeof setTimeout>>();
@@ -65,7 +65,9 @@ export class Hub {
           return;
         }
         const hid = ++this.seq;
-        this.pending.set(hid, { agent: p, id: m.id, browser: b.id });
+        const stale = Date.now() - 300_000;
+        for (const [k, q] of this.pending) if (q.at < stale) this.pending.delete(k);
+        this.pending.set(hid, { agent: p, id: m.id, browser: b.id, at: Date.now() });
         b.send({ ...m, id: hid, sid: group });
         return;
       }
@@ -81,7 +83,9 @@ export class Hub {
   }
 
   private join(p: Peer, group: string) {
+    const old = this.groupOf.get(p.id);
     this.groupOf.set(p.id, group);
+    if (old != null && old !== group && ![...this.groupOf.values()].includes(old)) this.scheduleRelease(old);
     clearTimeout(this.releases.get(group));
     this.releases.delete(group);
   }

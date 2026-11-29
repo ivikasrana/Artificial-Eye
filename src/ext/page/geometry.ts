@@ -19,12 +19,24 @@ function rectTop(el: Element) {
   return { x, y, w: r.width, h: r.height };
 }
 
-export function deepAt(x: number, y: number): Element | null {
-  let e = document.elementFromPoint(x, y);
+export function deepAt(x: number, y: number, root: Document | ShadowRoot = document): Element | null {
+  let e = root.elementFromPoint(x, y);
   while (e?.shadowRoot) {
     const inner = e.shadowRoot.elementFromPoint(x, y);
     if (!inner || inner === e) break;
     e = inner;
+  }
+  if (e instanceof HTMLIFrameElement) {
+    let doc: Document | null = null;
+    try {
+      doc = e.contentDocument;
+    } catch {
+      doc = null;
+    }
+    if (doc) {
+      const r = e.getBoundingClientRect();
+      return deepAt(x - r.left - e.clientLeft, y - r.top - e.clientTop, doc) ?? e;
+    }
   }
   return e;
 }

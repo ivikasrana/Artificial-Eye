@@ -56,17 +56,17 @@ export function mouse(kind: string, ref: string | undefined, x: number, y: numbe
   fire(el, 'pointermove', o, PointerEvent);
   fire(el, 'mousemove', o);
   if (kind === 'hover') return 'ok';
-  const press = () => {
+  const press = (detail: number) => {
     fire(el, 'pointerdown', o, PointerEvent);
     fire(el, 'mousedown', o);
     (el as HTMLElement).focus?.({ preventScroll: true });
     fire(el, 'pointerup', { ...o, buttons: 0 }, PointerEvent);
     fire(el, 'mouseup', { ...o, buttons: 0 });
-    if (!right) fire(el, 'click', { ...o, buttons: 0, detail: 1 });
+    if (!right) fire(el, 'click', { ...o, buttons: 0, detail });
   };
-  press();
+  press(1);
   if (kind === 'dblclick') {
-    press();
+    press(2);
     fire(el, 'dblclick', { ...o, detail: 2 });
   }
   if (right) fire(el, 'contextmenu', o);
@@ -130,8 +130,8 @@ function defaultKey(el: HTMLElement, k: KeySpec, init: KeyboardEventInit) {
   switch (k.key) {
     case 'Enter':
       if (el.localName === 'textarea' || el.isContentEditable) doc.execCommand('insertText', false, '\n');
-      else if ((el as HTMLInputElement).form) (el as HTMLInputElement).form!.requestSubmit();
       else if (el.localName === 'a' || el.localName === 'button') el.click();
+      else if ((el as HTMLInputElement).form) (el as HTMLInputElement).form!.requestSubmit();
       break;
     case 'Tab':
       moveFocus(k.mods & 8 ? -1 : 1);

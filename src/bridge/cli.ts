@@ -1,4 +1,4 @@
-import { toolsReference } from '../shared/tools';
+import { TOOLS, toolsReference } from '../shared/tools';
 import { connectAgent } from './client';
 import { getToken } from './config';
 import { getChromium, headless } from './headless';
@@ -29,13 +29,18 @@ function flags(a: string[]) {
 }
 
 /** `ref=e3 a=click fields={"e1":"x"}` -> object; values are JSON when they parse. */
-function parseArgs(a: string[]): Record<string, unknown> {
+function parseArgs(tool: string, a: string[]): Record<string, unknown> {
   if (a.length === 1 && a[0].trim().startsWith('{')) return JSON.parse(a[0]);
+  const props = TOOLS.find((t) => t.name === tool)?.inputSchema.properties ?? {};
   const o: Record<string, unknown> = {};
   for (const kv of a) {
     const i = kv.indexOf('=');
     if (i < 1) throw new Error(`Bad argument "${kv}", expected key=value`);
     const v = kv.slice(i + 1);
+    if ((props[kv.slice(0, i)] as { type?: string } | undefined)?.type === 'string') {
+      o[kv.slice(0, i)] = v;
+      continue;
+    }
     try {
       o[kv.slice(0, i)] = JSON.parse(v);
     } catch {
@@ -90,7 +95,7 @@ switch (cmd) {
       console.error('usage: aeye call <tool> [k=v ...]');
       process.exit(2);
     }
-    void oneShot(rest[0], parseArgs(rest.slice(1)));
+    void oneShot(rest[0], parseArgs(rest[0], rest.slice(1)));
     break;
   case 'run': {
     const client = connectAgent('run', true);

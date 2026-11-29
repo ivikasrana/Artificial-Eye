@@ -43,7 +43,8 @@ async function tabsTool(a: Args, sid: string): Promise<ToolResult> {
         const o = t.id != null ? owner.get(t.id) : undefined;
         return (t.id === g.tab ? '>' : '') + (t.active ? '*' : '') + (o != null && o !== sid ? ` @${o}` : '');
       };
-      return { text: [`group ${sid}`, ...tabs.map((t) => tabLine(t, mark(t)))].join('\n') };
+      const line = (t: chrome.tabs.Tab) => ((access(t.url) as { blocked?: string }).blocked ? `${t.id} (blocked site)` : tabLine(t, mark(t)));
+      return { text: [`group ${sid}`, ...tabs.map(line)].join('\n') };
     }
     case 'new': {
       const url = a.url ? normUrl(a.url) : undefined;
@@ -225,7 +226,7 @@ async function actTool(a: Args, sid: string): Promise<ToolResult> {
 function watchNewTabs(opener: number, sid: string) {
   const ids: number[] = [];
   const on = (t: chrome.tabs.Tab) => {
-    if (t.id != null && t.id !== opener && (t.openerTabId === opener || t.openerTabId == null)) ids.push(t.id);
+    if (t.id != null && t.id !== opener && (t.openerTabId === opener || (isFirefox && t.openerTabId == null))) ids.push(t.id);
   };
   api.tabs.onCreated.addListener(on);
   setTimeout(() => api.tabs.onCreated.removeListener(on), 60_000); // in case the action throws
@@ -304,11 +305,15 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
     bmp = await bitmapOf(url);
     base = { x: 0, y: y0, w: W };
   } else {
-    const url = await captureVisible(tab.windowId).catch(async (e) => {
-      if (isFirefox || !cdpEnabled()) throw e;
-      const r = await cdp<{ data: string }>(id, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-      return 'data:image/jpeg;base64,' + r.data;
-    });
+    const viaCdp = async () => 'data:image/jpeg;base64,' + (await cdp<{ data: string }>(id, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 })).data;
+    const canCdp = !isFirefox && cdpEnabled();
+    const min = canCdp && (await api.windows.get(tab.windowId).catch(() => null))?.state === 'minimized';
+    const url = min
+      ? await viaCdp()
+      : await captureVisible(tab.windowId).catch((e) => {
+          if (!canCdp) throw e;
+          return viaCdp();
+        });
     bmp = await bitmapOf(url);
     base = { x: vp.sx, y: vp.sy, w: vp.w };
   }
@@ -341,7 +346,7 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
     outW = Math.round(outW * f);
     outH = Math.round(outH * f);
   }
-  const data = await encodeJpeg(bmp, { x: crop.x * k, y: crop.y * k, w: crop.w * k, h: crop.h * k }, outW, outH);
+  const data = await encodeJpeg(bmp, { x: crop.x * k, y: crop.y * k, w: crop.w * k, h: crop.h * k }, outW, outH).finally(() => bmp.close());
   shotMap.set(id, { ox: base.x + crop.x, oy: base.y + crop.y, k: crop.w / outW });
   return { image: { data, mime: 'image/jpeg' }, text: `${outW}x${outH}${tile}` };
 }

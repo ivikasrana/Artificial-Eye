@@ -23,10 +23,11 @@ export function captureVisible(windowId: number): Promise<string> {
       if (wait > 0) await sleep(wait);
       lastCapture = Date.now();
       try {
+        let t: ReturnType<typeof setTimeout> | undefined;
         return await Promise.race([
           api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 85 }) as Promise<string>,
-          sleep(4000).then(() => Promise.reject(new Error('capture timed out (window hidden?)'))),
-        ]);
+          new Promise<never>((_, rej) => (t = setTimeout(() => rej(new Error('capture timed out (window hidden?)')), 4000))),
+        ]).finally(() => clearTimeout(t));
       } catch (e) {
         if (attempt >= 3 || !/MAX_CAPTURE|quota/i.test(String(e))) throw e;
       }

@@ -7,7 +7,9 @@ test('paginate cuts on a line break and reports the next offset', () => {
   const out = paginate(s, 0, 100);
   assert.match(out, /more chars \(offset=\d+\)$/);
   const next = Number(out.match(/offset=(\d+)/)![1]);
-  assert.equal(s[next], '\n');
+  assert.equal(s[next - 1], '\n');
+  assert.match(paginate(s, next, 100), /^line \d+/);
+  assert.match(paginate(s, -5, 100), /^line 0/);
   assert.equal(paginate('', 0, 100), '(empty)');
 });
 

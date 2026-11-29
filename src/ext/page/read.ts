@@ -16,7 +16,7 @@ const MAX_ENTRIES = 6000;
 
 export function read(o: { mode?: string; q?: string; ref?: string; max?: number; offset?: number; diff?: boolean; sid?: string }) {
   const max = Math.min(Number(o.max) || 4000, 50_000);
-  const off = Number(o.offset) || 0;
+  const off = Math.max(0, Number(o.offset) || 0);
   const head = () => {
     const sh = document.documentElement.scrollHeight;
     const scroll = sh > innerHeight + 10 ? ` [scroll ${Math.round(scrollY)}/${sh - innerHeight}]` : '';
@@ -68,7 +68,7 @@ function textOf(root: HTMLElement | null) {
   let text = root?.innerText ?? '';
   for (const s of root?.querySelectorAll('select') ?? []) {
     const opts = s.innerText;
-    if (opts) text = text.replace(opts, s.selectedOptions[0]?.text ?? '');
+    if (opts) text = text.replace(opts, () => s.selectedOptions[0]?.text ?? '');
   }
   return text;
 }
@@ -90,7 +90,8 @@ function changes(prev: string[], next: string[]) {
 }
 
 function inView(e: Entry) {
-  return e.top != null && e.bottom! > e.top && e.bottom! > 0 && e.top < innerHeight;
+  if (e.top == null) return true;
+  return e.bottom! > e.top && e.bottom! > 0 && e.top < innerHeight;
 }
 
 function viewOf(ents: Entry[]) {
@@ -374,12 +375,15 @@ function shortHref(h: string | null) {
   }
 }
 
-function fold(acc: Entry[][], e: Entry) {
-  const body = e.ref ? e.line.slice(e.ref.length) : '';
-  const g = body && acc.find((x) => x[0].ref && x[0].line.slice(x[0].ref.length) === body);
-  if (g) g.push(e);
-  else acc.push([e]);
-  return acc;
+function fold(ents: Entry[]) {
+  const groups = new Map<string, Entry[]>();
+  ents.forEach((e, i) => {
+    const key = e.ref ? e.line.slice(e.ref.length) : '\0' + i;
+    const g = groups.get(key);
+    if (g) g.push(e);
+    else groups.set(key, [e]);
+  });
+  return [...groups.values()];
 }
 
 function foldLine(g: Entry[]) {
@@ -404,13 +408,12 @@ function find(query: string) {
     );
   }
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const ranked = collect(document.body, true)
+    .map((e) => ({ e, s: words.filter((w) => e.hay.includes(w)).length / words.length + (e.ref ? 0.01 : 0) }))
+    .filter((x) => x.s >= 0.5)
+    .sort((a, b) => b.s - a.s);
   return (
-    collect(document.body, true)
-      .map((e) => ({ e, s: words.filter((w) => e.hay.includes(w)).length / words.length + (e.ref ? 0.01 : 0) }))
-      .filter((x) => x.s >= 0.5)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.e)
-      .reduce(fold, [] as Entry[][])
+    fold(ranked.map((x) => x.e))
       .slice(0, 20)
       .map(foldLine)
       .join('\n') || `no match for "${query}"`

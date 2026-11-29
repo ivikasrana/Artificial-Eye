@@ -24,7 +24,10 @@ const store = (api.storage as any).session as chrome.storage.StorageArea | undef
 export const restored: Promise<void> = (store?.get(['groups', 'owner']) ?? Promise.resolve({} as Record<string, any>))
   .then((r: Record<string, any>) => {
     for (const [k, v] of (r.groups ?? []) as [string, Group][]) groups.set(k, v);
-    for (const [k, v] of (r.owner ?? []) as [number, string][]) owner.set(k, v);
+    for (const [k, v] of (r.owner ?? []) as [number, string][]) {
+      owner.set(k, v);
+      agentTabs.add(k);
+    }
   })
   .catch(() => {});
 
@@ -39,6 +42,7 @@ export function groupOf(sid: string): Group {
 }
 
 export function own(tabId: number, sid: string, select: boolean) {
+  if (owner.get(tabId) === sid && (!select || groupOf(sid).tab === tabId)) return;
   owner.set(tabId, sid);
   if (select) groupOf(sid).tab = tabId;
   persist();
@@ -215,6 +219,7 @@ export async function frame(tab: Tab, mark?: Pt) {
     const bmp = await bitmapOf(await captureVisible(t.windowId));
     const k = bmp.width / (t.width || bmp.width);
     gifFrame(tab.id, bmp, mark && { x: mark.x * k, y: mark.y * k });
+    bmp.close();
   } catch {
     /* a missed frame is fine */
   }

@@ -23,6 +23,7 @@ export function runNative() {
     buf = Buffer.concat([buf, chunk]);
     while (buf.length >= 4) {
       const len = buf.readUInt32LE(0);
+      if (len > 64 << 20) process.exit(1);
       if (buf.length < 4 + len) break;
       const raw = buf.subarray(4, 4 + len).toString('utf8');
       buf = buf.subarray(4 + len);

@@ -17,8 +17,13 @@ export function getToken(): string {
   if (existsSync(tokenPath)) token = readFileSync(tokenPath, 'utf8').trim();
   if (!token) {
     mkdirSync(dataDir, { recursive: true });
-    token = randomBytes(24).toString('hex');
-    writeFileSync(tokenPath, token, { mode: 0o600 });
+    const t = randomBytes(24).toString('hex');
+    try {
+      writeFileSync(tokenPath, t, { mode: 0o600, flag: 'wx' });
+      token = t;
+    } catch {
+      token = readFileSync(tokenPath, 'utf8').trim();
+    }
   }
   return token;
 }

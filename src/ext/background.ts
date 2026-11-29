@@ -125,7 +125,10 @@ const lanes = new Map<string, Promise<void>>();
 const LANE_TIMEOUT = 150_000;
 
 function queued(sid: string, run: () => Promise<void>) {
-  const step = () => Promise.race([run(), new Promise<void>((r) => setTimeout(r, LANE_TIMEOUT))]);
+  const step = () => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([run(), new Promise<void>((r) => (t = setTimeout(r, LANE_TIMEOUT)))]).finally(() => clearTimeout(t));
+  };
   const next = (lanes.get(sid) ?? Promise.resolve()).then(step, step);
   lanes.set(sid, next);
   return next.finally(() => {
@@ -155,14 +158,26 @@ async function handleCall(m: Extract<Msg, { t: 'call' }>) {
 
 // ---------- messages from panel and content scripts
 
+function cleanPatch(p: Record<string, unknown>): Partial<Settings> {
+  const ok: Partial<Settings> = {};
+  if (p.transport === 'auto' || p.transport === 'native' || p.transport === 'ws') ok.transport = p.transport;
+  if (Number.isInteger(p.port) && (p.port as number) > 0 && (p.port as number) < 65536) ok.port = p.port as number;
+  if (typeof p.token === 'string') ok.token = p.token;
+  if (Array.isArray(p.blocked)) ok.blocked = p.blocked.filter((x): x is string => typeof x === 'string');
+  if (typeof p.paused === 'boolean') ok.paused = p.paused;
+  if (typeof p.debugger === 'boolean') ok.debugger = p.debugger;
+  return ok;
+}
+
 api.runtime.onMessage.addListener((m: any, sender, reply) => {
+  if (m?.t !== 'isAgent' && !sender.url?.startsWith(api.runtime.getURL(''))) return false;
   switch (m?.t) {
     case 'getState':
       ready.then(() => reply(snapshot()));
       return true;
     case 'setSettings':
       ready.then(async () => {
-        const patch = m.patch as Partial<Settings>;
+        const patch = cleanPatch(m.patch ?? {});
         const relink = ['transport', 'port', 'token'].some((k) => k in patch);
         await saveSettings(patch);
         if (patch.paused || patch.debugger === false) await detachAll();
