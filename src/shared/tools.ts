@@ -98,7 +98,7 @@ export const TOOLS: ToolDef[] = [
         code: { type: 'string' },
         kind: { type: 'string', enum: ['console', 'errors', 'network'] },
         q: { type: 'string', description: 'filter' },
-        n: { type: 'number', description: 'max lines (30)' },
+        n: { type: 'number', description: 'max lines (30; network 15)' },
         all: { type: 'boolean', description: 'incl. static assets' },
         clear: { type: 'boolean' },
       },

@@ -279,7 +279,7 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
   let bmp: ImageBitmap;
   // Origin of the bitmap in document CSS px, and its width in CSS px.
   let base: { x: number; y: number; w: number };
-  const maxW = Math.min(Number(a.w) || (a.full || a.ref || a.region ? 768 : 512), 2000);
+  const maxW = Math.min(Number(a.w) || (a.ref || a.region ? 768 : 512), 2000);
   const MAX_PX = 1.6e6;
   let tile = '';
   if (a.full) {
@@ -305,15 +305,26 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
     bmp = await bitmapOf(url);
     base = { x: 0, y: y0, w: W };
   } else {
-    const viaCdp = async () => 'data:image/jpeg;base64,' + (await cdp<{ data: string }>(id, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 })).data;
+    const viaCdp = () => {
+      let t: ReturnType<typeof setTimeout> | undefined;
+      return Promise.race([
+        cdp<{ data: string }>(id, 'Page.captureScreenshot', { format: 'jpeg', quality: 85 }).then((r) => 'data:image/jpeg;base64,' + r.data),
+        new Promise<never>((_, rej) => (t = setTimeout(() => rej(new Error('Window is minimized or hidden; restore it to take a shot.')), 8000))),
+      ]).finally(() => clearTimeout(t));
+    };
     const canCdp = !isFirefox && cdpEnabled();
-    const min = canCdp && (await api.windows.get(tab.windowId).catch(() => null))?.state === 'minimized';
-    const url = min
-      ? await viaCdp()
-      : await captureVisible(tab.windowId).catch((e) => {
-          if (!canCdp) throw e;
-          return viaCdp();
-        });
+    const min = (await api.windows.get(tab.windowId).catch(() => null))?.state === 'minimized';
+    const capture = () =>
+      captureVisible(tab.windowId).catch((e) => {
+        if (!canCdp) throw e;
+        return viaCdp();
+      });
+    let url: string;
+    if (min) {
+      await api.windows.update(tab.windowId, { state: 'normal', focused: false });
+      await sleep(400);
+      url = await capture().finally(() => api.windows.update(tab.windowId, { state: 'minimized' }).catch(() => {}));
+    } else url = await capture();
     bmp = await bitmapOf(url);
     base = { x: vp.sx, y: vp.sy, w: vp.w };
   }
@@ -413,8 +424,8 @@ async function jsTool(a: Args, sid: string): Promise<ToolResult> {
 
 async function logsTool(a: Args, sid: string): Promise<ToolResult> {
   const tab = await target(a, sid);
-  const n = Math.min(Number(a.n) || 30, 300);
   const kind = a.kind ?? 'console';
+  const n = Math.min(Number(a.n) || (kind === 'network' ? 15 : 30), 300);
   if (kind === 'network') return { text: netLines(tab.id, { q: a.q, n, all: a.all, clear: a.clear }) || 'none' };
   const lines: string = await cs(tab.id, { op: 'logs', kind, q: a.q, n, clear: a.clear });
   if (kind !== 'errors') return { text: lines || 'none' };

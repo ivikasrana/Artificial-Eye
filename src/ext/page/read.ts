@@ -412,12 +412,9 @@ function find(query: string) {
     .map((e) => ({ e, s: words.filter((w) => e.hay.includes(w)).length / words.length + (e.ref ? 0.01 : 0) }))
     .filter((x) => x.s >= 0.5)
     .sort((a, b) => b.s - a.s);
-  return (
-    fold(ranked.map((x) => x.e))
-      .slice(0, 20)
-      .map(foldLine)
-      .join('\n') || `no match for "${query}"`
-  );
+  const all = fold(ranked.map((x) => x.e));
+  if (!all.length) return `no match for "${query}"`;
+  return all.slice(0, 10).map(foldLine).join('\n') + (all.length > 10 ? `\n…${all.length - 10} more matches; refine q` : '');
 }
 
 export function notices(limit: number) {

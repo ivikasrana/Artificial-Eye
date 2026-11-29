@@ -83,9 +83,14 @@ export function netLines(
   if (o.q) list = list.filter((r) => r.url.includes(o.q!));
   if (o.since) list = list.filter((r) => r.t >= o.since!);
   const status = (r: Req) => (r.err ? 'ERR ' + r.err : String(r.status ?? '…'));
-  const out = groupRepeats(list, (r) => `${status(r)} ${r.m} ${r.url}`)
+  const page = byTab.get(tabId)?.find((r) => r.type === 'main_frame')?.url;
+  const origin = page ? new URL(page).origin : '';
+  const short = (u: string) => clip(origin && u.startsWith(origin + '/') ? u.slice(origin.length) : u.replace(/^https?:\/\//, ''), 100);
+  const groups = groupRepeats(list, (r) => `${status(r)} ${r.m} ${r.url}`);
+  const more = groups.length > o.n ? `…${groups.length - o.n} earlier\n` : '';
+  const out = groups
     .slice(-o.n)
-    .map(({ item: r, n }) => `${status(r)} ${r.m} ${r.ms ?? '?'}ms ${r.type} ${clip(r.url, 150)}${times(n)}`);
+    .map(({ item: r, n }) => `${status(r)} ${r.m}${r.ms != null ? ` ${r.ms}ms` : ''} ${r.type} ${short(r.url)}${times(n)}`);
   if (o.clear) byTab.delete(tabId);
-  return out.join('\n');
+  return out.length ? more + out.join('\n') : '';
 }
