@@ -14,7 +14,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'tabs',
     description:
-      'List tabs (> selected, * active, @g owned by agent group g) or a=new|select|close|resize|group. Other tools act on the selected tab. Each agent group gets its own window; a=group name=x shows or sets your group.',
+      "List tabs (> selected, * active, @g other group's) or a=new|select|close|resize|group (name: show/set your group). Other tools use the selected tab; each group gets its own window.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -24,8 +24,8 @@ export const TOOLS: ToolDef[] = [
         w: { type: 'number' },
         h: { type: 'number' },
         all: { type: 'boolean', description: 'all windows' },
-        name: { type: 'string', description: 'group name for a=group' },
-        force: { type: 'boolean', description: 'select or close a tab owned by another group' },
+        name: { type: 'string' },
+        force: { type: 'boolean', description: "take another group's tab" },
       },
     },
   },
@@ -37,7 +37,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'read',
     description:
-      'Page as compact list: interactive elements with refs (e5) + headings. mode: tree (default) | all (adds text) | text (plain text) | find (q: words or css:selector). Paginate with offset.',
+      'Page as compact list: interactive elements with refs (e5) + headings. mode: tree (default) | all (adds text) | text (plain text) | find (q: words or css:selector). Paginate with offset. A repeat tree read of the same page returns only the changes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -46,6 +46,7 @@ export const TOOLS: ToolDef[] = [
         ref: { type: 'string', description: 'only this subtree' },
         max: { type: 'number', description: 'max chars (4000)' },
         offset: { type: 'number' },
+        fresh: { type: 'boolean', description: 'full output, not changes since last read' },
         tab,
       },
     },
@@ -53,7 +54,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'act',
     description:
-      'Interact by ref (from read) or x,y (last shot pixels). a: click dblclick rclick hover | type (text; ref focuses first) | key (text e.g. "ctrl+a Backspace Enter") | fill (fields {ref: value|bool}) | scroll (ref, or dx/dy px) | drag (to: ref or "x,y") | upload (files: local paths) | wait (ms, or text/css:selector to appear; prefix gone: to wait for it to disappear). steps batches several actions in one call. New tabs are reported.',
+      'Act by ref (from read) or x,y (last shot px). a: click|dblclick|rclick|hover | type text | key text ("ctrl+a Enter") | fill fields {ref: value} | scroll ref or dx/dy | drag to (ref or "x,y") | upload files | wait ms, or text/css:sel to appear (gone: prefix to vanish). steps = batch of act args. Reports new tabs.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -71,7 +72,7 @@ export const TOOLS: ToolDef[] = [
         dy: { type: 'number' },
         files: { type: 'array', items: { type: 'string' } },
         ms: { type: 'number' },
-        steps: { type: 'array', items: { type: 'object' }, description: 'batch: list of act args, run in order' },
+        steps: { type: 'array', items: { type: 'object' } },
         read,
         tab,
       },
@@ -81,14 +82,15 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'shot',
     description:
-      'Screenshot (JPEG). ref or region [x,y,w,h] to zoom; full = whole page; save = file path, returns only the path.',
+      'Screenshot (JPEG). ref or region [x,y,w,h] to zoom; full = whole page in readable tiles (offset = page y px); save = file path, returns only the path.',
     inputSchema: {
       type: 'object',
       properties: {
         ref: { type: 'string' },
         region: { type: 'array', items: { type: 'number' } },
         full: { type: 'boolean' },
-        w: { type: 'number', description: 'max width px (1024)' },
+        offset: { type: 'number', description: 'full: start at this page y px' },
+        w: { type: 'number', description: 'max width px (768)' },
         save: { type: 'string' },
         tab,
       },

@@ -118,15 +118,16 @@ export async function getTab(a: Args, sid: string): Promise<Tab> {
   return openWindow(sid);
 }
 
-export async function home(sid: string): Promise<number> {
+export async function home(sid: string): Promise<{ win: number; tab?: Tab }> {
   const g = groupOf(sid);
-  if (g.win != null && (await api.windows.get(g.win).catch(() => null))) return g.win;
+  if (g.win != null && (await api.windows.get(g.win).catch(() => null))) return { win: g.win };
   g.win = undefined;
   if (!others(sid)) {
     const w = await api.windows.getLastFocused().catch(() => null);
-    if (w?.id != null && w.type === 'normal') return (g.win = w.id);
+    if (w?.id != null && w.type === 'normal') return { win: (g.win = w.id) };
   }
-  return (await openWindow(sid)).windowId;
+  const tab = await openWindow(sid);
+  return { win: tab.windowId, tab };
 }
 
 export async function target(a: Args, sid: string): Promise<Tab> {

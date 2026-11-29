@@ -32,9 +32,10 @@ agent ──MCP stdio / CLI──► bridge (Node) ◄──native messaging or 
   e9 button "Place order"
   ```
   Output is capped at 4000 chars per page, with `offset=` for more. `mode=find q=...` returns just the matches.
+  Reading the same page again returns only what changed; `fresh=true` returns it all.
 - **Actions return `ok`** plus the new URL if the page navigated. Pass `read=true` to get the updated list in
   the same call, which saves a round trip.
-- **Screenshots are JPEG**, at most 1024px wide and about 1.6 MP. Pass `save=path` to keep the image out of
+- **Screenshots are JPEG**, 768px wide by default (`w` up to 2000) and about 1.6 MP. Pass `save=path` to keep the image out of
   the context entirely. GIFs and uploads go through files on disk, never through the context.
 - **Logs are filtered**: repeated lines are de-duplicated and static assets hidden. `kind=errors` merges JS
   errors with failed requests.

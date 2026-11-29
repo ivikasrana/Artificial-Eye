@@ -39,8 +39,8 @@ export function read(o: { mode?: string; q?: string; ref?: string; max?: number;
       const s = session(o.sid);
       // A diff only makes sense on the page it was taken from, never across a navigation.
       const at = location.origin + location.pathname;
-      const prev = o.diff && s.at === at ? s.lines : undefined;
-      s.lines = out.length <= max ? lines : undefined;
+      const prev = o.diff !== false && s.at === at ? s.lines : undefined;
+      s.lines = lines;
       s.at = at;
       if (prev) {
         const d = changes(prev, lines);
@@ -75,7 +75,7 @@ function labelOf(el: HTMLInputElement) {
 
 function changes(prev: string[], next: string[]) {
   const { added, removed } = diffLines(prev.map((l) => l.trim()), next.map((l) => l.trim()));
-  if (!added.length && !removed.length) return 'no changes since last read';
+  if (!added.length && !removed.length) return 'no changes since last read (fresh=true for the full page)';
   const out = [`changes since last read: +${added.length} -${removed.length}`];
   for (const l of removed) out.push('- ' + l);
   for (const l of added) out.push('+ ' + l);

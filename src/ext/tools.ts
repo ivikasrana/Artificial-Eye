@@ -48,8 +48,8 @@ async function tabsTool(a: Args, sid: string): Promise<ToolResult> {
     case 'new': {
       const url = a.url ? normUrl(a.url) : undefined;
       if (url) ensureAllowed(url);
-      const windowId = await home(sid);
-      const t = (await api.tabs.create({ url, active: true, windowId })) as Tab;
+      const h = await home(sid);
+      const t = h.tab ? ((url ? await api.tabs.update(h.tab.id, { url }) : h.tab) as Tab) : ((await api.tabs.create({ url, active: true, windowId: h.win })) as Tab);
       await addToGroup(t.id, sid);
       own(t.id, sid, true);
       agentTabs.add(t.id);
@@ -117,7 +117,7 @@ function hrefOf(url: string) {
 
 async function readTool(a: Args, sid: string): Promise<ToolResult> {
   const tab = await target(a, sid);
-  return { text: await cs(tab.id, { op: 'read', mode: a.mode, q: a.q, ref: a.ref, max: a.max, offset: a.offset, sid }) };
+  return { text: await cs(tab.id, { op: 'read', mode: a.mode, q: a.q, ref: a.ref, max: a.max, offset: a.offset, diff: !a.fresh, sid }) };
 }
 
 /** Run several actions in one call; stop at the first failure. Only the last one reports page state. */
@@ -278,23 +278,31 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
   let bmp: ImageBitmap;
   // Origin of the bitmap in document CSS px, and its width in CSS px.
   let base: { x: number; y: number; w: number };
+  const maxW = Math.min(Number(a.w) || 768, 2000);
+  const MAX_PX = 1.6e6;
+  let tile = '';
   if (a.full) {
     const W = vp.sw;
-    const H = Math.min(vp.sh, 12_000);
+    const outW = Math.min(maxW, W);
+    const tileH = Math.floor(Math.min(MAX_PX / outW, 1568) * (W / outW));
+    const y0 = Math.max(0, Math.min(Math.round(Number(a.offset) || 0), Math.max(0, vp.sh - 1)));
+    const H = Math.min(vp.sh - y0, tileH);
+    const y1 = y0 + H;
+    tile = ` page y ${y0}-${y1} of ${vp.sh}` + (y1 < vp.sh ? `; next: shot full=true offset=${y1}` : '');
     let url: string;
     if (isFirefox) {
-      url = await (api.tabs as any).captureTab(id, { format: 'jpeg', quality: 80, rect: { x: 0, y: 0, width: W, height: H }, scale: 1 });
+      url = await (api.tabs as any).captureTab(id, { format: 'jpeg', quality: 80, rect: { x: 0, y: y0, width: W, height: H }, scale: 1 });
     } else if (cdpEnabled()) {
       const r = await cdp<{ data: string }>(id, 'Page.captureScreenshot', {
         format: 'jpeg',
         quality: 80,
         captureBeyondViewport: true,
-        clip: { x: 0, y: 0, width: W, height: H, scale: 1 },
+        clip: { x: 0, y: y0, width: W, height: H, scale: 1 },
       });
       url = 'data:image/jpeg;base64,' + r.data;
     } else throw new Error('Full-page shots need the debugger option enabled in the panel.');
     bmp = await bitmapOf(url);
-    base = { x: 0, y: 0, w: W };
+    base = { x: 0, y: y0, w: W };
   } else {
     bmp = await bitmapOf(await captureVisible(tab.windowId));
     base = { x: vp.sx, y: vp.sy, w: vp.w };
@@ -308,7 +316,7 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
     const pad = 8;
     const r = vp.rect;
     const ox = a.full ? vp.sx : 0;
-    const oy = a.full ? vp.sy : 0;
+    const oy = a.full ? vp.sy - base.y : 0;
     crop = { x: r.x + ox - pad, y: r.y + oy - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
   } else if (Array.isArray(a.region) && a.region.length === 4) {
     const [rx, ry, rw, rh] = a.region.map(Number);
@@ -321,10 +329,8 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
   crop.h = Math.min(crop.h, bmp.height / k - crop.y);
   if (crop.w < 1 || crop.h < 1) throw new Error('Region is outside the captured area');
 
-  const maxW = Math.min(Number(a.w) || 1024, 2000);
   let outW = Math.max(1, Math.round(Math.min(maxW, crop.w * k)));
   let outH = Math.max(1, Math.round((outW * crop.h) / crop.w));
-  const MAX_PX = 1.6e6; // keeps image tokens bounded on tall pages
   if (outW * outH > MAX_PX) {
     const f = Math.sqrt(MAX_PX / (outW * outH));
     outW = Math.round(outW * f);
@@ -332,7 +338,7 @@ async function shotTool(a: Args, sid: string): Promise<ToolResult> {
   }
   const data = await encodeJpeg(bmp, { x: crop.x * k, y: crop.y * k, w: crop.w * k, h: crop.h * k }, outW, outH);
   shotMap.set(id, { ox: base.x + crop.x, oy: base.y + crop.y, k: crop.w / outW });
-  return { image: { data, mime: 'image/jpeg' }, text: `${outW}x${outH}` };
+  return { image: { data, mime: 'image/jpeg' }, text: `${outW}x${outH}${tile}` };
 }
 
 async function jsTool(a: Args, sid: string): Promise<ToolResult> {
@@ -341,7 +347,7 @@ async function jsTool(a: Args, sid: string): Promise<ToolResult> {
   if (!code) throw new Error('js needs code');
   const fmt = (v: unknown) => {
     const s = typeof v === 'string' ? v : v === undefined ? 'undefined' : JSON.stringify(v) ?? String(v);
-    return s.length > 4000 ? s.slice(0, 4000) + `…(${s.length} chars)` : s;
+    return s.length > 2000 ? s.slice(0, 2000) + `…(${s.length} chars)` : s;
   };
 
   // Runtime.evaluate is immune to page CSP and supports top-level await.
