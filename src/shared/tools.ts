@@ -14,7 +14,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'tabs',
     description:
-      "List tabs (> selected, * active, @g other group's) or a=new|select|close|resize|group (name: show/set your group). Other tools use the selected tab; each group gets its own window.",
+      "List tabs (>selected *active @g other group's) or a=new|select|close|resize|group (name: get/set your group). Tools use the selected tab.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -37,16 +37,16 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'read',
     description:
-      'Page as compact list: interactive elements with refs (e5) + headings. mode: tree (default) | all (adds text) | text (plain text) | find (q: words or css:selector). Paginate with offset. A repeat tree read of the same page returns only the changes.',
+      'Elements with refs (e5) + headings. all: adds text, link urls; text: plain; find: q = words or css:sel. Repeat reads return changes.',
     inputSchema: {
       type: 'object',
       properties: {
         mode: { type: 'string', enum: ['tree', 'all', 'text', 'find'] },
         q: { type: 'string' },
-        ref: { type: 'string', description: 'only this subtree' },
+        ref: { type: 'string', description: 'subtree' },
         max: { type: 'number', description: 'max chars (4000)' },
         offset: { type: 'number' },
-        fresh: { type: 'boolean', description: 'full output, not changes since last read' },
+        fresh: { type: 'boolean', description: 'no diff' },
         tab,
       },
     },
@@ -54,14 +54,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'act',
     description:
-      'Act by ref (from read) or x,y (last shot px). a: click|dblclick|rclick|hover | type text | key text ("ctrl+a Enter") | fill fields {ref: value} | scroll ref or dx/dy | drag to (ref or "x,y") | upload files | wait ms, or text/css:sel to appear (gone: prefix to vanish). steps = batch of act args. Reports new tabs.',
+      'By ref or x,y (shot px). a: click dblclick rclick hover; type/key text ("ctrl+a Enter"); fill fields {ref:value}; scroll ref|dx,dy; drag to ref|"x,y"; upload files; wait ms|text|css:sel (gone:x to vanish). steps: [act args].',
     inputSchema: {
       type: 'object',
       properties: {
-        a: {
-          type: 'string',
-          enum: ['click', 'dblclick', 'rclick', 'hover', 'type', 'key', 'fill', 'scroll', 'drag', 'upload', 'wait'],
-        },
+        a: { type: 'string' },
         ref: { type: 'string' },
         x: { type: 'number' },
         y: { type: 'number' },
@@ -76,21 +73,20 @@ export const TOOLS: ToolDef[] = [
         read,
         tab,
       },
-      required: [],
     },
   },
   {
     name: 'shot',
     description:
-      'Screenshot (JPEG). ref or region [x,y,w,h] to zoom; full = whole page in readable tiles (offset = page y px); save = file path, returns only the path.',
+      'JPEG. ref or region [x,y,w,h] zooms; full: page in tiles; save: write file, return path.',
     inputSchema: {
       type: 'object',
       properties: {
         ref: { type: 'string' },
         region: { type: 'array', items: { type: 'number' } },
         full: { type: 'boolean' },
-        offset: { type: 'number', description: 'full: start at this page y px' },
-        w: { type: 'number', description: 'max width px (768)' },
+        offset: { type: 'number', description: 'full: page y' },
+        w: { type: 'number', description: 'px (768)' },
         save: { type: 'string' },
         tab,
       },
@@ -98,19 +94,19 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'js',
-    description: 'Evaluate JS in the page; returns the last expression (await allowed).',
+    description: 'Eval in page, returns last expression; await ok.',
     inputSchema: { type: 'object', properties: { code: { type: 'string' }, tab }, required: ['code'] },
   },
   {
     name: 'logs',
-    description: 'Tab console, errors (JS + failed requests) or network since load.',
+    description: 'console, errors (JS + failed requests) or network since load.',
     inputSchema: {
       type: 'object',
       properties: {
         kind: { type: 'string', enum: ['console', 'errors', 'network'] },
         q: { type: 'string', description: 'filter' },
         n: { type: 'number', description: 'max lines (30)' },
-        all: { type: 'boolean', description: 'network: include static assets' },
+        all: { type: 'boolean', description: 'incl. static assets' },
         clear: { type: 'boolean' },
         tab,
       },
@@ -118,7 +114,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'gif',
-    description: 'Record agent actions as GIF: a=start, stop, save (path).',
+    description: 'Record actions as GIF: start, stop, save path.',
     inputSchema: {
       type: 'object',
       properties: { a: { type: 'string', enum: ['start', 'stop', 'save'] }, path: { type: 'string' }, tab },

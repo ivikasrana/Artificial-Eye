@@ -249,7 +249,7 @@ Optional environment variables, set in the same config under `env`:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AEYE_TOOLS` | all 8 tools | Comma-separated list of tools to expose (smaller list = less context) |
+| `AEYE_TOOLS` | all tools except `gif` | Comma-separated list of tools to expose (smaller list = less context) |
 | `AEYE_BROWSER` | most recently connected | Prefer `chrome`, `edge` or `firefox` when several are connected |
 | `AEYE_PORT` | `47821` | Hub port; must match the extension's panel setting when using WebSocket |
 

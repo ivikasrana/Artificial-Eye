@@ -134,7 +134,7 @@ function describe(el: Element, tag: string, all: boolean, newPointer: boolean, i
     const name = nameOf(el, tag) || (target !== el ? clip((target as HTMLElement).innerText, 80) : '');
     return {
       depth,
-      line: remember(refOf(target), `${refOf(target)} ${role}${name ? ` "${q(name)}"` : ''}${extras(el, tag, role)}`),
+      line: remember(refOf(target), `${refOf(target)} ${role}${name ? ` "${q(name)}"` : ''}${extras(el, tag, role, all || !name)}`),
       hay: `${role} ${name} ${el.getAttribute('placeholder') ?? ''}`.toLowerCase(),
       ref: refOf(target),
     };
@@ -267,7 +267,7 @@ function nameOf(el: Element, tag: string, useText = true): string {
   );
 }
 
-function extras(el: Element, tag: string, role: string): string {
+function extras(el: Element, tag: string, role: string, href = true): string {
   let s = '';
   if (tag === 'input') {
     const i = el as HTMLInputElement;
@@ -297,7 +297,7 @@ function extras(el: Element, tag: string, role: string): string {
   const ex = el.getAttribute('aria-expanded');
   if (ex) s += ex === 'true' ? ' expanded' : ' collapsed';
   if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') s += ' disabled';
-  if (tag === 'a') {
+  if (tag === 'a' && href) {
     const h = shortHref(el.getAttribute('href'));
     if (h) s += ` →${h}`;
   }

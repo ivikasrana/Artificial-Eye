@@ -20,7 +20,8 @@ agent ──MCP stdio / CLI──► bridge (Node) ◄──native messaging or 
 
 ## Built to save context
 
-- **8 tools** with terse schemas, about 1k tokens in total. Set `AEYE_TOOLS=nav,read,act` to expose fewer.
+- **7 tools** with terse schemas, under 800 tokens in total. Set `AEYE_TOOLS=nav,read,act` to expose fewer; `gif` is
+  off unless `AEYE_GIF=1` or listed in `AEYE_TOOLS`.
 - **`read` returns a compact element list** instead of HTML or screenshots. It has one line per
   interactive element, each with a ref:
   ```
@@ -32,7 +33,8 @@ agent ──MCP stdio / CLI──► bridge (Node) ◄──native messaging or 
   e9 button "Place order"
   ```
   Output is capped at 4000 chars per page, with `offset=` for more. `mode=find q=...` returns just the matches.
-  Reading the same page again returns only what changed; `fresh=true` returns it all.
+  Reading the same page again returns only what changed; `fresh=true` returns it all. Link URLs are shown only for
+  unnamed links; `mode=all` and `find` show them all.
 - **Actions return `ok`** plus the new URL if the page navigated. Pass `read=true` to get the updated list in
   the same call, which saves a round trip.
 - **Screenshots are JPEG**, 768px wide by default (`w` up to 2000) and about 1.6 MP. Pass `save=path` to keep the image out of
