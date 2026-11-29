@@ -6,7 +6,7 @@ import { input } from './input';
 import { netIdle, netLines } from './net';
 import { access, ensureAllowed } from './permissions';
 import { agentTabs, ready, settings } from './state';
-import { addToGroup, check, cs, foreign, forgetTab, frame, getTab, groupOf, home, normUrl, others, own, owner, point, restored, shotMap, tabLine, target, waitLoad, type Args, type Pt, type Tab } from './tab';
+import { addToGroup, check, ungroup, cs, foreign, forgetTab, frame, getTab, groupOf, home, normUrl, others, own, owner, point, restored, shotMap, tabLine, target, waitLoad, type Args, type Pt, type Tab } from './tab';
 
 export async function runTool(tool: string, a: Args, sid: string): Promise<ToolResult> {
   await ready;
@@ -69,6 +69,7 @@ async function tabsTool(a: Args, sid: string): Promise<ToolResult> {
       await restored;
       const id = a.tab ?? (await getTab(a, sid)).id;
       check(id, sid, a.force);
+      await ungroup(id);
       await api.tabs.remove(id);
       forgetTab(id);
       return { text: 'ok' };

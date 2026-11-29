@@ -121,7 +121,12 @@ export async function getTab(a: Args, sid: string): Promise<Tab> {
 export async function home(sid: string): Promise<number> {
   const g = groupOf(sid);
   if (g.win != null && (await api.windows.get(g.win).catch(() => null))) return g.win;
-  return (await getTab({}, sid)).windowId;
+  g.win = undefined;
+  if (!others(sid)) {
+    const w = await api.windows.getLastFocused().catch(() => null);
+    if (w?.id != null && w.type === 'normal') return (g.win = w.id);
+  }
+  return (await openWindow(sid)).windowId;
 }
 
 export async function target(a: Args, sid: string): Promise<Tab> {
@@ -185,12 +190,20 @@ export async function addToGroup(tabId: number, sid: string) {
       const tg = await chrome.tabGroups.get(g.tgid).catch(() => null);
       if (!tg || tg.windowId !== tab.windowId) g.tgid = undefined;
     }
-    g.tgid = await chrome.tabs.group({ tabIds: [tabId], ...(g.tgid != null ? { groupId: g.tgid } : {}) });
+    g.tgid = await chrome.tabs.group({ tabIds: [tabId], ...(g.tgid != null ? { groupId: g.tgid } : { createProperties: { windowId: tab.windowId } }) });
     await chrome.tabGroups.update(g.tgid, { title: sid, color: colorOf(sid) });
     persist();
   } catch {
     /* tab groups are cosmetic */
   }
+}
+
+export async function ungroup(tabId: number) {
+  if (isFirefox || !chrome.tabGroups) return;
+  const t = await api.tabs.get(tabId).catch(() => null);
+  if (t?.groupId == null || t.groupId < 0) return;
+  if (![...groups.values()].some((g) => g.tgid === t.groupId)) return;
+  await chrome.tabs.ungroup(tabId).catch(() => {});
 }
 
 export async function frame(tab: Tab, mark?: Pt) {
