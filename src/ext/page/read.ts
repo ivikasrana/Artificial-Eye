@@ -375,10 +375,12 @@ function shortHref(h: string | null) {
   }
 }
 
+const noUrl = (s: string) => s.replace(/ →\S+/, '');
+
 function fold(ents: Entry[]) {
   const groups = new Map<string, Entry[]>();
   ents.forEach((e, i) => {
-    const key = e.ref ? e.line.slice(e.ref.length) : '\0' + i;
+    const key = e.ref ? noUrl(e.line.slice(e.ref.length)) : '\0' + i;
     const g = groups.get(key);
     if (g) g.push(e);
     else groups.set(key, [e]);
@@ -389,7 +391,8 @@ function fold(ents: Entry[]) {
 function foldLine(g: Entry[]) {
   if (g.length === 1) return g[0].line;
   const refs = g.slice(0, 4).map((e) => e.ref).join(',');
-  return refs + (g.length > 4 ? `(+${g.length - 4})` : '') + g[0].line.slice(g[0].ref!.length);
+  const body = g[0].line.slice(g[0].ref!.length);
+  return refs + (g.length > 4 ? `(+${g.length - 4})` : '') + (g.every((e) => e.line.slice(e.ref!.length) === body) ? body : noUrl(body));
 }
 
 function find(query: string) {
